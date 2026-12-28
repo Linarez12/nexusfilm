@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "875433987151",
+    "project_id": "navegapop",
+    "storage_bucket": "navegapop.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:875433987151:android:8660ded2c406b89137ae3a",
+        "android_client_info": {
+          "package_name": "com.cinefipop.navegapop"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBNoMddOZKXcxznRfm0Uc0wi3VzeZFJGbU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:875433987151:android:887a6f2f164c7cd937ae3a",
+        "android_client_info": {
+          "package_name": "com.linarez.nexusfilm"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBNoMddOZKXcxznRfm0Uc0wi3VzeZFJGbU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

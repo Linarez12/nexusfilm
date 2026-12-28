@@ -1,0 +1,47 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "parties": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && data.exists() && data.child('meta/hostId').val() === auth.uid && !newData.exists()",
+        "meta": {
+          ".write": "auth != null && ((!data.exists() && newData.child('hostId').val() === auth.uid) || data.child('hostId').val() === auth.uid || (root.child('parties/' + $code + '/members/' + auth.uid).exists() && !root.child('parties/' + $code + '/members/' + data.child('hostId').val()).exists() && newData.child('hostId').val() === auth.uid))",
+          ".validate": "newData.hasChildren(['hostId', 'url', 'type', 'title', 'key', 'control'])",
+          "control": { ".validate": "newData.val() === 'all' || newData.val() === 'host'" },
+          "title": { ".validate": "newData.isString() && newData.val().length <= 200" }
+        },
+        "state": {
+          ".write": "auth != null && root.child('parties/' + $code + '/members/' + auth.uid).exists() && (root.child('parties/' + $code + '/meta/control').val() !== 'host' || root.child('parties/' + $code + '/meta/hostId').val() === auth.uid)",
+          ".validate": "newData.hasChildren(['playing', 'pos', 'at', 'speed', 'by']) && newData.child('by').val() === auth.uid && newData.child('pos').isNumber() && newData.child('speed').val() >= 0.25 && newData.child('speed').val() <= 4"
+        },
+        "members": {
+          "$uid": {
+            ".write": "auth != null && ((auth.uid === $uid && root.child('parties/' + $code + '/meta').exists() && !root.child('parties/' + $code + '/kicked/' + $uid).exists()) || (!newData.exists() && root.child('parties/' + $code + '/meta/hostId').val() === auth.uid) || (!newData.exists() && auth.uid === $uid))",
+            ".validate": "!newData.exists() || (newData.child('name').isString() && newData.child('name').val().length <= 24)"
+          }
+        },
+        "kicked": {
+          "$uid": {
+            ".write": "auth != null && root.child('parties/' + $code + '/meta/hostId').val() === auth.uid && $uid !== auth.uid"
+          }
+        },
+        "chat": {
+          ".indexOn": ["at"],
+          "$msg": {
+            ".write": "auth != null && !data.exists() && root.child('parties/' + $code + '/members/' + auth.uid).exists()",
+            ".validate": "newData.child('uid').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 300"
+          }
+        },
+        "reactions": {
+          ".indexOn": ["at"],
+          "$r": {
+            ".write": "auth != null && !data.exists() && root.child('parties/' + $code + '/members/' + auth.uid).exists()",
+            ".validate": "newData.child('uid').val() === auth.uid && newData.child('emoji').isString() && newData.child('emoji').val().length <= 8"
+          }
+        }
+      }
+    }
+  }
+}

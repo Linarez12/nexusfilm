@@ -1,0 +1,6 @@
+<resources>
+    <color name="bg">#0E0D0C</color>
+    <color name="splash_bg">#080911</color>
+    <color name="accent">#E50914</color>
+    <color name="notification_color">#FFE50914</color>
+</resources>
