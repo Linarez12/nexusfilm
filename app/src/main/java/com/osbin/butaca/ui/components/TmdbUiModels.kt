@@ -33,6 +33,7 @@ data class TmdbCatalogCard(
     val rating: Double,
     val overview: String,
     val badgeLabel: String,
+    val originalTitle: String = "",
 ) {
     val stableKey: String get() = "${mediaType.name}_$tmdbId"
 
@@ -58,7 +59,7 @@ enum class TmdbHomeSectionType(
     POPULAR_MOVIES("popular_movies", "Películas populares", "movie", "popularity.desc"),
     POPULAR_TV("popular_tv", "Series populares", "tv", "popularity.desc"),
     TOP_RATED_MOVIES("top_rated_movies", "Películas mejor valoradas", "movie", "vote_average.desc"),
-    UPCOMING_MOVIES("upcoming_movies", "Próximos estrenos", "movie", "upcoming"),
+    UPCOMING_MOVIES("upcoming_movies", "Películas más recientes", "movie", "release_date.desc"),
     ON_THE_AIR_TV("on_the_air_tv", "Series en emisión", "tv", "on_the_air"),
     ;
 
@@ -89,6 +90,7 @@ fun TmdbMovie.toCatalogCard(): TmdbCatalogCard = TmdbCatalogCard(
     rating = rating,
     overview = overview,
     badgeLabel = "Película",
+    originalTitle = originalTitle,
 )
 
 fun TmdbTvShow.toCatalogCard(): TmdbCatalogCard = TmdbCatalogCard(
@@ -101,6 +103,7 @@ fun TmdbTvShow.toCatalogCard(): TmdbCatalogCard = TmdbCatalogCard(
     rating = rating,
     overview = overview,
     badgeLabel = "Serie",
+    originalTitle = originalTitle,
 )
 
 fun TmdbMultiSearchResult.toCatalogCard(): TmdbCatalogCard = TmdbCatalogCard(

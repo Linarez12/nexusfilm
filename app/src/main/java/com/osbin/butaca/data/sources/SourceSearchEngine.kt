@@ -34,7 +34,7 @@ data class SourceSearchResult(
  * - Deduplica enlaces repetidos preservando el proveedor de origen de mayor prioridad.
  */
 class SourceSearchEngine(
-    private val perProviderTimeoutMs: Long = 10_000L,
+    private val perProviderTimeoutMs: Long = 20_000L,
     private val cacheTtlMs: Long = 120_000L,
     private val adaptersProvider: suspend () -> List<Pair<ProviderConfig, MediaSourceAdapter>>,
 ) {

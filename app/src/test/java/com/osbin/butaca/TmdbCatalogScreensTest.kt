@@ -89,8 +89,8 @@ class TmdbCatalogScreensTest {
                     path.endsWith("/movie/top_rated") -> json(
                         """{"page":1,"total_pages":1,"total_results":1,"results":[{"id":278,"title":"Shawshank","poster_path":"/p5.jpg","release_date":"1994-09-23","vote_average":8.7}]}"""
                     )
-                    path.endsWith("/movie/upcoming") -> json(
-                        """{"page":1,"total_pages":1,"total_results":1,"results":[{"id":999,"title":"Upcoming Film","poster_path":"/p6.jpg","release_date":"2026-12-01","vote_average":7.1}]}"""
+                    path.endsWith("/movie/now_playing") || path.endsWith("/movie/upcoming") -> json(
+                        """{"page":1,"total_pages":1,"total_results":1,"results":[{"id":999,"title":"Recent Film","poster_path":"/p6.jpg","release_date":"2026-12-01","vote_average":7.1}]}"""
                     )
                     path.endsWith("/tv/on_the_air") -> json(
                         """{"page":1,"total_pages":1,"total_results":1,"results":[{"id":888,"name":"Ongoing Show","poster_path":"/p7.jpg","first_air_date":"2025-01-01","vote_average":7.9}]}"""

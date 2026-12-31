@@ -160,12 +160,26 @@ class HomeViewModel(
         val available = records.filter { it.isAvailableFor(activeIds) }
         if (available.isEmpty()) return
         val currentFeed = (_state.value as? UiState.Success)?.data ?: return
+        val store = availabilityProvider()
         val availableKeys = available.map { it.stableKey }.toSet()
-        val unavailableKeys = records.filter { !it.isAvailableFor(activeIds) }.map { it.stableKey }.toSet()
+        val unavailableKeys = records
+            .filter { store?.isKnownUnavailable(it.mediaType, it.tmdbId, activeIds) == true }
+            .map { it.stableKey }
+            .toSet()
+
+        val availableTvCards = available
+            .filter { it.mediaType == TmdbMediaType.TV }
+            .sortedByDescending { it.lastCheckedMs }
+            .map { it.toCatalogCard() }
 
         val filteredSections = currentFeed.sections.map { sec ->
             val kept = sec.items.filter { it.stableKey !in unavailableKeys }
-            sec.copy(items = kept)
+            val enriched = if (sec.sectionType == TmdbHomeSectionType.POPULAR_TV || sec.sectionType == TmdbHomeSectionType.ON_THE_AIR_TV) {
+                (availableTvCards + kept).distinctBy { it.stableKey }
+            } else {
+                kept
+            }
+            sec.copy(items = enriched)
         }.filter { it.items.isNotEmpty() }
 
         val finalSections = if (filteredSections.isNotEmpty()) {
@@ -210,7 +224,10 @@ class HomeViewModel(
         val activeIds = runCatching { activeProvidersProvider() }.getOrDefault(emptySet())
         val indexedRecords = store?.snapshot?.value?.records?.values?.toList().orEmpty()
         val availableIndexKeys = indexedRecords.filter { it.isAvailableFor(activeIds) }.map { it.stableKey }.toSet()
-        val unavailableIndexKeys = indexedRecords.filter { !it.isAvailableFor(activeIds) }.map { it.stableKey }.toSet()
+        val unavailableIndexKeys = indexedRecords
+            .filter { store?.isKnownUnavailable(it.mediaType, it.tmdbId, activeIds) == true }
+            .map { it.stableKey }
+            .toSet()
 
         fun filterCards(cards: List<TmdbCatalogCard>): List<TmdbCatalogCard> =
             cards.filter { it.stableKey !in unavailableIndexKeys }
@@ -221,7 +238,7 @@ class HomeViewModel(
                 val popularMoviesDef = async { repo.getPopularMovies() }
                 val popularTvDef = async { repo.getPopularTv() }
                 val topRatedMoviesDef = async { repo.getTopRatedMovies() }
-                val upcomingMoviesDef = async { repo.getUpcomingMovies() }
+                val recentMoviesDef = async { repo.getNowPlayingMovies() }
                 val onTheAirTvDef = async { repo.getOnTheAirTv() }
 
                 val trendingMoviesRes = trendingMoviesDef.await()
@@ -229,7 +246,7 @@ class HomeViewModel(
                 val popularMoviesRes = popularMoviesDef.await()
                 val popularTvRes = popularTvDef.await()
                 val topRatedMoviesRes = topRatedMoviesDef.await()
-                val upcomingMoviesRes = upcomingMoviesDef.await()
+                val recentMoviesRes = recentMoviesDef.await()
                 val onTheAirTvRes = onTheAirTvDef.await()
 
                 val allResults = listOf(
@@ -238,24 +255,37 @@ class HomeViewModel(
                     popularMoviesRes,
                     popularTvRes,
                     topRatedMoviesRes,
-                    upcomingMoviesRes,
+                    recentMoviesRes,
                     onTheAirTvRes,
                 )
                 if (allResults.all { it.isFailure }) {
                     throw allResults.firstNotNullOf { it.exceptionOrNull() }
                 }
 
+                val indexAvailable = indexedRecords.filter { it.isAvailableFor(activeIds) }
+                val availableMoviesCards = indexAvailable
+                    .filter { it.mediaType == TmdbMediaType.MOVIE }
+                    .sortedByDescending { it.lastCheckedMs }
+                    .map { it.toCatalogCard() }
+                val availableTvCards = indexAvailable
+                    .filter { it.mediaType == TmdbMediaType.TV }
+                    .sortedByDescending { it.lastCheckedMs }
+                    .map { it.toCatalogCard() }
+
                 val trendingMovies = filterCards(trendingMoviesRes.getOrNull()?.items.orEmpty().map { it.toCatalogCard() })
-                val trendingTv = filterCards(trendingTvRes.getOrNull()?.items.orEmpty().map { it.toCatalogCard() })
+                val trendingTv = (availableTvCards + filterCards(trendingTvRes.getOrNull()?.items.orEmpty().map { it.toCatalogCard() }))
+                    .distinctBy { it.stableKey }
                 val trendingAll = interleaveDistinct(trendingMovies, trendingTv)
 
                 val popularMovies = filterCards(popularMoviesRes.getOrNull()?.items.orEmpty().map { it.toCatalogCard() })
-                val popularTv = filterCards(popularTvRes.getOrNull()?.items.orEmpty().map { it.toCatalogCard() })
+                val popularTv = (availableTvCards + filterCards(popularTvRes.getOrNull()?.items.orEmpty().map { it.toCatalogCard() }))
+                    .distinctBy { it.stableKey }
                 val topRatedMovies = filterCards(topRatedMoviesRes.getOrNull()?.items.orEmpty().map { it.toCatalogCard() })
-                val upcomingMovies = filterCards(upcomingMoviesRes.getOrNull()?.items.orEmpty().map { it.toCatalogCard() })
-                val onTheAirTv = filterCards(onTheAirTvRes.getOrNull()?.items.orEmpty().map { it.toCatalogCard() })
+                val recentMovies = (availableMoviesCards + filterCards(recentMoviesRes.getOrNull()?.items.orEmpty().map { it.toCatalogCard() }))
+                    .distinctBy { it.stableKey }
+                val onTheAirTv = (availableTvCards + filterCards(onTheAirTvRes.getOrNull()?.items.orEmpty().map { it.toCatalogCard() }))
+                    .distinctBy { it.stableKey }
 
-                val indexAvailable = indexedRecords.filter { it.isAvailableFor(activeIds) }
                 val heroCandidates = trendingAll
                     .ifEmpty { popularMovies }
                     .ifEmpty { popularTv }
@@ -277,8 +307,8 @@ class HomeViewModel(
                     if (topRatedMovies.isNotEmpty()) {
                         add(TmdbHomeSection(TmdbHomeSectionType.TOP_RATED_MOVIES, TmdbHomeSectionType.TOP_RATED_MOVIES.title, topRatedMovies))
                     }
-                    if (upcomingMovies.isNotEmpty()) {
-                        add(TmdbHomeSection(TmdbHomeSectionType.UPCOMING_MOVIES, TmdbHomeSectionType.UPCOMING_MOVIES.title, upcomingMovies))
+                    if (recentMovies.isNotEmpty()) {
+                        add(TmdbHomeSection(TmdbHomeSectionType.UPCOMING_MOVIES, TmdbHomeSectionType.UPCOMING_MOVIES.title, recentMovies))
                     }
                     if (onTheAirTv.isNotEmpty()) {
                         add(TmdbHomeSection(TmdbHomeSectionType.ON_THE_AIR_TV, TmdbHomeSectionType.ON_THE_AIR_TV.title, onTheAirTv))

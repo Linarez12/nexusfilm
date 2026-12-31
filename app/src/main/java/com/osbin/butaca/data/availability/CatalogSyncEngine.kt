@@ -55,6 +55,7 @@ class CatalogSyncEngine(
 
     companion object {
         private const val PROCESSED_TTL_MS = 6 * 60 * 60_000L
+        private const val UNAVAILABLE_TTL_MS = 2 * 60_000L
         private const val MAX_ITEMS_PER_PROVIDER = 24
     }
 
@@ -358,9 +359,20 @@ class CatalogSyncEngine(
         if (mediaType != TmdbMediaType.MOVIE && mediaType != TmdbMediaType.TV) return@withContext null
         val flightKey = indexStore.key(mediaType, tmdbId)
 
+        val activeIds = activeConfigsProvider()
+            .filter { it.type == ProviderManager.TYPE_CONTENT && it.isActive }
+            .map { it.id }
+            .toSet()
+
         if (!forceRefresh) {
             indexStore.getRecord(mediaType, tmdbId)?.let { existing ->
-                if (clockMs() - existing.lastCheckedMs < PROCESSED_TTL_MS) {
+                val age = clockMs() - existing.lastCheckedMs
+                val cacheValid = if (existing.isAvailableFor(activeIds)) {
+                    age < PROCESSED_TTL_MS
+                } else {
+                    existing.status == AvailabilityStatus.UNAVAILABLE && age < UNAVAILABLE_TTL_MS
+                }
+                if (cacheValid) {
                     return@withContext existing
                 }
             }
@@ -371,11 +383,6 @@ class CatalogSyncEngine(
         if (existing != null) return@withContext existing.await()
 
         try {
-            val activeIds = activeConfigsProvider()
-                .filter { it.type == ProviderManager.TYPE_CONTENT && it.isActive }
-                .map { it.id }
-                .toSet()
-
             val query = SourceQuery(
                 title = title,
                 tmdbId = tmdbId.toString(),
@@ -386,6 +393,10 @@ class CatalogSyncEngine(
 
             val rec = if (mediaType == TmdbMediaType.MOVIE) {
                 val res = searchEngine.searchMovieSources(query, forceRefresh = forceRefresh)
+                if (res.sources.isEmpty() && res.reports.any { it.error != null }) {
+                    created.complete(null)
+                    return@withContext null
+                }
                 val checkedIds = res.reports.filter { it.error == null }.map { it.providerId }.toSet().ifEmpty { activeIds }
                 indexStore.upsertFromSources(
                     tmdbId = tmdbId,
@@ -404,6 +415,10 @@ class CatalogSyncEngine(
             } else {
                 // Para series, verificar el episodio 1 de la temporada 1 (o primera temporada regular)
                 val res = searchEngine.searchEpisodeSources(query, season = 1, episode = 1, forceRefresh = forceRefresh)
+                if (res.sources.isEmpty() && res.reports.any { it.error != null }) {
+                    created.complete(null)
+                    return@withContext null
+                }
                 val checkedIds = res.reports.filter { it.error == null }.map { it.providerId }.toSet().ifEmpty { activeIds }
                 indexStore.upsertFromSources(
                     tmdbId = tmdbId,

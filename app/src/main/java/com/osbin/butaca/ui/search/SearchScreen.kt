@@ -205,17 +205,22 @@ class SearchViewModel(
         val verified = coroutineScope {
             mediaCards.map { card ->
                 async {
-                    val rec = store.getRecord(card.mediaType, card.tmdbId)
-                        ?: syncEngine.verifyAndIndexTmdbItem(
+                    val cached = store.getRecord(card.mediaType, card.tmdbId)
+                    val rec = if (cached != null && cached.isAvailableFor(activeIds)) {
+                        cached
+                    } else {
+                        syncEngine.verifyAndIndexTmdbItem(
                             tmdbId = card.tmdbId,
                             mediaType = card.mediaType,
                             title = card.title,
+                            originalTitle = card.originalTitle,
                             posterUrl = card.posterUrl,
                             backdropUrl = card.backdropUrl,
                             releaseYear = card.year,
                             rating = card.rating,
                             overview = card.overview,
-                        )
+                        ) ?: cached
+                    }
                     if (rec != null && rec.isAvailableFor(activeIds)) card else null
                 }
             }.awaitAll().filterNotNull()

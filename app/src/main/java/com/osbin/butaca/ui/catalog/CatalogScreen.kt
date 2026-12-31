@@ -201,7 +201,10 @@ class CatalogViewModel(
             val activeIds = runCatching { activeProvidersProvider() }.getOrDefault(emptySet())
             val indexedRecords = store?.snapshot?.value?.records?.values?.toList().orEmpty()
             val availableKeys = indexedRecords.filter { it.isAvailableFor(activeIds) }.map { it.stableKey }.toSet()
-            val unavailableKeys = indexedRecords.filter { !it.isAvailableFor(activeIds) }.map { it.stableKey }.toSet()
+            val unavailableKeys = indexedRecords
+                .filter { store?.isKnownUnavailable(it.mediaType, it.tmdbId, activeIds) == true }
+                .map { it.stableKey }
+                .toSet()
 
             fun filterAvailable(cards: List<TmdbCatalogCard>): List<TmdbCatalogCard> =
                 cards.filter { it.stableKey !in unavailableKeys }
