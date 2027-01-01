@@ -82,7 +82,9 @@ object ServerGrouper {
         )
         val host = runCatching { URI(source.url.trim()).host?.lowercase().orEmpty() }.getOrDefault("")
         val isGeneric = display.startsWith("Servidor", ignoreCase = true) ||
-            display.startsWith("Directo", ignoreCase = true)
+            display.startsWith("Directo", ignoreCase = true) ||
+            display.startsWith("Opción", ignoreCase = true) ||
+            display.startsWith("Opcion", ignoreCase = true)
         val identity = if (isGeneric) {
             // No agrupar servidores genéricos distintos solo por tener un nombre parecido
             if (host.isNotBlank()) "generic:$host:$display" else "generic:${source.providerId}:${source.id}"

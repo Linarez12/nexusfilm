@@ -31,7 +31,12 @@ object ServerNameNormalizer {
     )
 
     private val TECHNICAL_TOKENS = Regex(
-        """\b(?:tbr|vip|hd|fhd|uhd|4k|1080p|720p|480p|360p|mp4|m3u8|mpd|hls|dash|embed|iframe|server|servidor|opc(?:ion|ión)?|directo?)\b""",
+        """\b(?:tbr|vip|hd|fhd|uhd|4k|1080p|720p|480p|360p|mp4|m3u8|mpd|hls|dash|embed|iframe|server|servidor|directo?)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private val OPTION_LABEL_REGEX = Regex(
+        """\bopc(?:ion|ión)\s*(\d+)\b""",
         RegexOption.IGNORE_CASE,
     )
 
@@ -53,6 +58,11 @@ object ServerNameNormalizer {
             if (known.patterns.any { combined.contains(it) }) {
                 return known.displayName
             }
+        }
+
+        OPTION_LABEL_REGEX.find(raw)?.let { match ->
+            val num = match.groupValues[1]
+            return "Opción $num"
         }
 
         val cleaned = raw

@@ -916,7 +916,7 @@ object IframeStreamExtractor {
     fun shouldSkipHeadlessExtraction(url: String): Boolean {
         val lower = url.lowercase()
         // Contenedores multi-servidor o hosts cuyo CDN rechaza sondas HTTP fuera del navegador (p. ej. vimeos.zip 403):
-        // se abren directo en EmbedPlayer con allowAutoSwitchToNative = true para evitar doble carga y audio fantasma.
+        // se abren directo en EmbedPlayer con allowAutoSwitchToNative = true para evitar espera de 13s y doble carga.
         return lower.contains("embed69.org") || lower.contains("vimeus") || lower.contains("vimeos")
     }
 
@@ -1196,7 +1196,7 @@ object IframeStreamExtractor {
 
     fun iframeBaseOriginFor(url: String): String {
         val lower = url.lowercase()
-        return if (lower.contains("vimeos")) "https://vimeus.com/" else siteBaseOrigin()
+        return if (lower.contains("vimeos")) "https://vimeus.net/" else siteBaseOrigin()
     }
 
     fun headerIgnoreCase(headers: Map<String, String>, key: String): String? =

@@ -104,4 +104,16 @@ class ServerNameNormalizerAndErrorTest {
         assertFalse(generic.contains("ERROR_CODE"))
         assertTrue(generic.isNotBlank())
     }
+
+    @Test fun preservesOptionNamesForUnknownServersWhileKeepingKnownServers() {
+        val opt0 = src("o0", "Opción 0", "https://ahetxy.org/e/0ntppph6c5qx", lang = "lat")
+        val opt1 = src("o1", "Opcion 1", "https://ahetxy.org/e/abc123", lang = "sub")
+        val optVoe = src("o2", "Opción 2", "https://voe.sx/e/xyz", lang = "lat")
+
+        val labels = ServerNameNormalizer.formatChipLabels(listOf(opt0, opt1, optVoe))
+
+        assertEquals("Opción 0 · Latino · Principal", labels[0])
+        assertEquals("Opción 1 · Subtitulado · Principal", labels[1])
+        assertEquals("VOE · Latino · Principal", labels[2])
+    }
 }

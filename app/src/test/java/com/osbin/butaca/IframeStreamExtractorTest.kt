@@ -140,10 +140,11 @@ class IframeStreamExtractorTest {
 
     @Test
     fun vimeusIframeOriginAndHeaderClassificationWork() {
-        assertTrue(IframeStreamExtractor.shouldSkipHeadlessExtraction("https://vimeus.com/e/123"))
+        assertTrue(IframeStreamExtractor.shouldSkipHeadlessExtraction("https://embed69.org/f/123"))
+        assertTrue(IframeStreamExtractor.shouldSkipHeadlessExtraction("https://vimeus.net/e/123"))
         assertTrue(IframeStreamExtractor.shouldSkipHeadlessExtraction("https://vimeos.net/embed-abc.html"))
         assertFalse(IframeStreamExtractor.shouldSkipHeadlessExtraction("https://filemoon.sx/e/abc"))
-        assertEquals("https://vimeus.com/", IframeStreamExtractor.iframeBaseOriginFor("https://vimeos.net/abc"))
+        assertEquals("https://vimeus.net/", IframeStreamExtractor.iframeBaseOriginFor("https://vimeos.net/abc"))
         val headers = IframeStreamExtractor.buildHeaders(
             streamUrl = "https://p6.vimeos.zip/hls2/master.m3u8",
             referer = "https://vimeos.net/e/123",

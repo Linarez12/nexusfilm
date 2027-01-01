@@ -521,6 +521,30 @@ class HttpGetHtmlJsonStrategy(
                 }
             }
 
+            // Extraer embeds JSON embebidos (p. ej. Vimeus <script type="text/json" id="data">{"embeds":[{"url":"..."}]}</script>)
+            runCatching {
+                val jsonScriptRegex = Regex(
+                    """<script[^>]*id\s*=\s*["']data["'][^>]*>([\s\S]*?)</script>""",
+                    RegexOption.IGNORE_CASE,
+                )
+                jsonScriptRegex.findAll(html).forEach { match ->
+                    val rawJson = match.groupValues[1].trim()
+                    if (rawJson.startsWith("{")) {
+                        val obj = JSONObject(rawJson)
+                        val embeds = obj.optJSONArray("embeds")
+                        if (embeds != null) {
+                            for (i in 0 until embeds.length()) {
+                                val u = embeds.optJSONObject(i)?.optString("url").orEmpty().trim()
+                                val abs = resolveUrl(baseUrl, u.replace("\\/", "/")) ?: continue
+                                if (!IframeStreamExtractor.isAdUrl(abs) && abs != baseUrl) {
+                                    iframes.add(abs)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             return PayloadAnalysis(
                 streamCandidates = streams.toList(),
                 subtitleUrls = subs.toList(),

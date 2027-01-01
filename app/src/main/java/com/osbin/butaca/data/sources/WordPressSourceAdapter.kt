@@ -196,7 +196,7 @@ class WordPressSourceAdapter(
                 providerName = source.ifBlank { providerName },
                 contentId = contentId,
                 sourceId = "wp_$index",
-                serverName = server.ifBlank { "Servidor ${index + 1}" },
+                serverName = server.ifBlank { "Opción ${index + 1}" },
                 language = lang,
                 quality = quality,
                 url = url,
