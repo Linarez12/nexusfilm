@@ -211,10 +211,19 @@ private fun DownloadItemCard(
     val isFailed = download.state == Download.STATE_FAILED
     val pct = download.percentDownloaded.coerceIn(0f, 100f)
 
+    val bytes = download.bytesDownloaded
+    val sizeLabel = when {
+        bytes >= 1024L * 1024L * 1024L -> String.format("%.2f GB", bytes / (1024.0 * 1024.0 * 1024.0))
+        bytes >= 1024L * 1024L -> String.format("%.1f MB", bytes / (1024.0 * 1024.0))
+        bytes >= 1024L -> "${bytes / 1024L} KB"
+        bytes > 0L -> "$bytes B"
+        else -> ""
+    }
+
     val stateText = when (download.state) {
         Download.STATE_QUEUED -> "En cola..."
         Download.STATE_DOWNLOADING -> if (pct > 0f) "Descargando (${pct.toInt()}%)" else "Descargando..."
-        Download.STATE_COMPLETED -> "Disponible sin conexión"
+        Download.STATE_COMPLETED -> if (sizeLabel.isNotBlank()) "Disponible sin conexión · $sizeLabel" else "Disponible sin conexión"
         Download.STATE_FAILED -> "Error en la descarga"
         Download.STATE_STOPPED -> "Pausado"
         Download.STATE_REMOVING -> "Eliminando..."
@@ -243,12 +252,13 @@ private fun DownloadItemCard(
                 onPlay(
                     Playable(
                         url = download.request.uri.toString(),
-                        type = "direct",
+                        type = "local",
                         title = displayTitle,
                         key = watchKey,
                         headers = headers,
-                        mimeType = mimeType,
+                        mimeType = mimeType ?: download.request.mimeType,
                         sourceUrl = "",
+                        skipPreExtract = true,
                     )
                 )
             },

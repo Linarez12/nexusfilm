@@ -459,7 +459,7 @@ private fun PlayerScreenContent(
     var mode by remember(resolvedUrl, type) {
         mutableStateOf<PlaybackMode>(
             when {
-                type == "direct" || IframeStreamExtractor.isDirectStreamUrl(resolvedUrl) ->
+                type == "local" || type == "direct" || IframeStreamExtractor.isDirectStreamUrl(resolvedUrl) ->
                     PlaybackMode.Native(
                         IframeStreamExtractor.ExtractedStream(
                             url = resolvedUrl,
@@ -595,6 +595,9 @@ private fun PlayerScreenContent(
                                 } else {
                                     mode = PlaybackMode.WebEmbed(fallbackUrl, allowAutoSwitchToNative = false)
                                 }
+                                true
+                            } else {
+                                handled
                             }
                         },
                     )
@@ -686,7 +689,7 @@ private fun NativePlayer(
     onBack: () -> Unit,
     onOpenSources: ((Long) -> Unit)? = null,
     onOpenWeb: (() -> Unit)? = null,
-    onPlaybackError: ((Long, PlaybackException) -> Unit)? = null,
+    onPlaybackError: ((Long, PlaybackException) -> Boolean)? = null,
 ) {
     val context = LocalContext.current
     var error by remember { mutableStateOf<String?>(null) }
@@ -720,12 +723,22 @@ private fun NativePlayer(
                 }
                 val offlineReq = com.osbin.butaca.download.DownloadUtil.findCompletedDownloadRequest(context, stream.url)
                 val resolvedMime = offlineReq?.mimeType ?: stream.mimeType ?: IframeStreamExtractor.inferMimeType(stream.url)
+                val effectiveOfflineReq = if (offlineReq != null && offlineReq.mimeType == null && resolvedMime != null) {
+                    androidx.media3.exoplayer.offline.DownloadRequest.Builder(offlineReq.id, offlineReq.uri)
+                        .setMimeType(resolvedMime)
+                        .setStreamKeys(offlineReq.streamKeys)
+                        .setCustomCacheKey(offlineReq.customCacheKey)
+                        .setData(offlineReq.data)
+                        .build()
+                } else {
+                    offlineReq
+                }
                 val item = MediaItem.Builder().setUri(stream.url).apply {
                     if (resolvedMime != null) setMimeType(resolvedMime)
                     if (subConfigs.isNotEmpty()) setSubtitleConfigurations(subConfigs)
                 }.build()
-                val baseSource: MediaSource = if (offlineReq != null) {
-                    androidx.media3.exoplayer.offline.DownloadHelper.createMediaSource(offlineReq, dataSourceFactory)
+                val baseSource: MediaSource = if (effectiveOfflineReq != null) {
+                    androidx.media3.exoplayer.offline.DownloadHelper.createMediaSource(effectiveOfflineReq, dataSourceFactory)
                 } else {
                     when (resolvedMime) {
                         MimeTypes.APPLICATION_M3U8 -> HlsMediaSource.Factory(dataSourceFactory)
@@ -757,9 +770,8 @@ private fun NativePlayer(
             override fun onPlayerError(e: PlaybackException) {
                 android.util.Log.e("ButacaPlayer", "ExoPlayer error (${e.errorCodeName}) url=${stream.url}", e)
                 val posMs = player.currentPosition.coerceAtLeast(0L)
-                if (onPlaybackError != null) {
-                    onPlaybackError(posMs, e)
-                } else {
+                val handled = onPlaybackError?.invoke(posMs, e) == true
+                if (!handled) {
                     error = UserErrorMapper.fromPlaybackException(e)
                 }
             }

@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
@@ -259,6 +260,7 @@ class TmdbDetailViewModel(
                     type = "pelicula",
                     watchKey = watchKey,
                 ),
+                posterUrl = details.posterUrl.orEmpty().ifBlank { details.backdropUrl.orEmpty() },
             )
         }
 
@@ -292,6 +294,7 @@ class TmdbDetailViewModel(
                     episodeTitle = episode.name,
                     watchKey = watchKey,
                 ),
+                posterUrl = details.posterUrl.orEmpty().ifBlank { details.backdropUrl.orEmpty() },
             )
         }
     }
@@ -352,6 +355,11 @@ fun TmdbDetailScreen(
                         )
                     },
                     onPlayClick = { onSelectSources(TmdbDetailViewModel.buildMovieSelectionRequest(data.details)) },
+                    onDownloadClick = {
+                        onSelectSources(
+                            TmdbDetailViewModel.buildMovieSelectionRequest(data.details).copy(forDownload = true)
+                        )
+                    },
                     onReportClick = { reportOpen = true },
                     onTmdbItem = onTmdbItem,
                 )
@@ -376,6 +384,11 @@ fun TmdbDetailScreen(
                     onSelectSeason = vm::selectSeason,
                     onEpisodeClick = { ep ->
                         onSelectSources(TmdbDetailViewModel.buildEpisodeSelectionRequest(data.details, ep))
+                    },
+                    onEpisodeDownload = { ep ->
+                        onSelectSources(
+                            TmdbDetailViewModel.buildEpisodeSelectionRequest(data.details, ep).copy(forDownload = true)
+                        )
                     },
                     onReportClick = { reportOpen = true },
                     onTmdbItem = onTmdbItem,
@@ -404,6 +417,7 @@ private fun MovieDetailBody(
     isInMyList: Boolean,
     onToggleMyList: () -> Unit,
     onPlayClick: () -> Unit,
+    onDownloadClick: () -> Unit,
     onReportClick: () -> Unit,
     onTmdbItem: (TmdbContentRef) -> Unit,
 ) {
@@ -440,11 +454,19 @@ private fun MovieDetailBody(
                     Spacer(Modifier.width(8.dp))
                     Text("Buscar servidores y reproducir", color = OnAccent, fontWeight = FontWeight.Bold)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Box(Modifier.weight(1f)) {
                         MyListActionButton(isInMyList = isInMyList, onClick = onToggleMyList)
                     }
-                    ReportActionButton(onClick = onReportClick)
+                    Box(Modifier.weight(1f)) {
+                        DownloadActionButton(onClick = onDownloadClick)
+                    }
+                    Box(Modifier.weight(1f)) {
+                        ReportActionButton(onClick = onReportClick)
+                    }
                 }
             }
         }
@@ -516,6 +538,7 @@ private fun SeriesDetailBody(
     onToggleMyList: () -> Unit,
     onSelectSeason: (Int) -> Unit,
     onEpisodeClick: (TmdbEpisode) -> Unit,
+    onEpisodeDownload: (TmdbEpisode) -> Unit,
     onReportClick: () -> Unit,
     onTmdbItem: (TmdbContentRef) -> Unit,
 ) {
@@ -651,7 +674,11 @@ private fun SeriesDetailBody(
                     }
                 }
                 else -> items(selectedSeason.episodes, key = { "s${it.seasonNumber}_e${it.episodeNumber}_${it.tmdbId}" }) { ep ->
-                    EpisodeRowCard(episode = ep, onClick = { onEpisodeClick(ep) })
+                    EpisodeRowCard(
+                        episode = ep,
+                        onClick = { onEpisodeClick(ep) },
+                        onDownload = { onEpisodeDownload(ep) },
+                    )
                 }
             }
         }
@@ -674,19 +701,40 @@ private fun SeriesDetailBody(
 }
 
 @Composable
+private fun DownloadActionButton(onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().height(44.dp),
+        shape = RoundedCornerShape(14.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Download,
+            contentDescription = "Descargar",
+            tint = TextMain,
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(5.dp))
+        Text("Descargar", color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
 private fun ReportActionButton(onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick,
+        modifier = Modifier.fillMaxWidth().height(44.dp),
         shape = RoundedCornerShape(14.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
     ) {
         Icon(
             imageVector = Icons.Outlined.Flag,
             contentDescription = "Reportar",
             tint = TextMuted,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(16.dp),
         )
-        Spacer(Modifier.width(6.dp))
-        Text("Reportar", color = TextMain, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.width(5.dp))
+        Text("Reportar", color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -697,20 +745,24 @@ private fun MyListActionButton(
 ) {
     OutlinedButton(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().height(44.dp),
         shape = RoundedCornerShape(14.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
     ) {
         Icon(
             imageVector = if (isInMyList) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
             contentDescription = null,
             tint = if (isInMyList) Accent else TextMain,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(16.dp),
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(5.dp))
         Text(
-            text = if (isInMyList) "En mi lista (quitar)" else "Agregar a mi lista",
+            text = if (isInMyList) "En mi lista" else "Mi lista",
             color = if (isInMyList) Accent else TextMain,
             fontWeight = FontWeight.SemiBold,
+            fontSize = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -870,6 +922,7 @@ private fun CastRow(cast: List<TmdbCastMember>) {
 private fun EpisodeRowCard(
     episode: TmdbEpisode,
     onClick: () -> Unit,
+    onDownload: () -> Unit,
 ) {
     Row(
         Modifier
@@ -924,6 +977,13 @@ private fun EpisodeRowCard(
             if (episode.overview.isNotBlank()) {
                 Text(episode.overview, color = TextMuted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
+        }
+        IconButton(onClick = onDownload) {
+            Icon(
+                imageVector = Icons.Filled.Download,
+                contentDescription = "Descargar episodio",
+                tint = TextMuted.copy(alpha = 0.85f),
+            )
         }
     }
 }

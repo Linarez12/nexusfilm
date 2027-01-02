@@ -47,6 +47,8 @@ data class ServerSelectionRequest(
     val episode: Int? = null,
     val initialSources: List<NormalizedSource> = emptyList(),
     val continueMetaTemplate: ContinueWatchingMeta? = null,
+    val forDownload: Boolean = false,
+    val posterUrl: String = "",
 )
 
 data class ServerLinksRequest(
@@ -56,6 +58,11 @@ data class ServerLinksRequest(
     val group: ServerGroup,
     val allSources: List<NormalizedSource>,
     val continueMetaTemplate: ContinueWatchingMeta? = null,
+    val forDownload: Boolean = false,
+    val posterUrl: String = "",
+    val season: Int? = null,
+    val episode: Int? = null,
+    val episodeTitle: String? = null,
 )
 
 /**

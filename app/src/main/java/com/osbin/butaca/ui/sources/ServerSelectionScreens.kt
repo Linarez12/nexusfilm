@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.PlayArrow
@@ -77,6 +78,8 @@ import com.osbin.butaca.data.sources.SourceAvailability
 import com.osbin.butaca.data.sources.SourceResolver
 import com.osbin.butaca.data.sources.SourceSearchEngine
 import com.osbin.butaca.data.sources.UserErrorMapper
+import com.osbin.butaca.download.PendingDownload
+import com.osbin.butaca.download.rememberDownloadLauncher
 import com.osbin.butaca.ui.components.GradientButton
 import com.osbin.butaca.ui.theme.Accent
 import com.osbin.butaca.ui.theme.Bg
@@ -251,7 +254,12 @@ fun ServerGroupsScreen(
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, "Atrás", tint = TextMain)
             }
             Column(Modifier.weight(1f)) {
-                Text("Servidores disponibles", style = MaterialTheme.typography.titleLarge, color = TextMain, fontWeight = FontWeight.Bold)
+                Text(
+                    if (request.forDownload) "Descargar · Servidores" else "Servidores disponibles",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = TextMain,
+                    fontWeight = FontWeight.Bold,
+                )
                 val desc = if (request.subtitle.isNotBlank()) "${request.title} · ${request.subtitle}" else request.title
                 Text(desc, color = TextMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -370,6 +378,11 @@ fun ServerGroupsScreen(
                                                     group = grp,
                                                     allSources = state.allSources,
                                                     continueMetaTemplate = request.continueMetaTemplate,
+                                                    forDownload = request.forDownload,
+                                                    posterUrl = request.posterUrl.ifBlank { request.continueMetaTemplate?.poster.orEmpty() },
+                                                    season = request.season,
+                                                    episode = request.episode,
+                                                    episodeTitle = request.continueMetaTemplate?.episodeTitle,
                                                 )
                                             )
                                         }
@@ -429,7 +442,13 @@ class ServerLinksViewModel : ViewModel() {
             LinkItemState(index = idx, source = src, status = LinkCheckStatus.PENDING)
         }
         _state.value = ServerLinksUiState(items = initialItems, selectedIndex = 0)
-        startAutoSequence(context, req, startIndex = 0)
+        if (!req.forDownload) {
+            startAutoSequence(context, req, startIndex = 0)
+        } else {
+            _state.update {
+                it.copy(statusBanner = "Toca un enlace para extraer y descargar el video.")
+            }
+        }
     }
 
     fun selectManualLink(context: Context, req: ServerLinksRequest, originalIndex: Int) {
@@ -657,9 +676,37 @@ fun ServerLinksScreen(
     }
 
     val context = LocalContext.current
+    val launchDownload = rememberDownloadLauncher()
     LaunchedEffect(token) { vm.init(context, token, request) }
     val state by vm.state.collectAsState()
     var reportOpen by remember { mutableStateOf(false) }
+
+    fun triggerDownload(item: LinkItemState) {
+        val src = item.source
+        val fullTitle = if (request.subtitle.isNotBlank()) "${request.title} · ${request.subtitle}" else request.title
+        val playable = item.playable ?: Playable(
+            url = src.url,
+            type = when {
+                src.isDirect() -> "direct"
+                src.mediaFormat == MediaFormat.YOUTUBE -> "youtube"
+                else -> "embed"
+            },
+            title = fullTitle,
+            key = request.watchKey,
+            headers = src.headers,
+            mimeType = src.mimeType,
+            sourceUrl = src.url,
+        )
+        launchDownload(
+            PendingDownload(
+                playable = playable,
+                poster = request.posterUrl.ifBlank { request.continueMetaTemplate?.poster.orEmpty() },
+                season = request.season,
+                episode = request.episode,
+                episodeTitle = request.episodeTitle ?: request.continueMetaTemplate?.episodeTitle,
+            )
+        )
+    }
 
     if (reportOpen) {
         com.osbin.butaca.ui.components.ReportContentDialog(
@@ -740,7 +787,11 @@ fun ServerLinksScreen(
                         .background(if (isSelected) Accent.copy(alpha = 0.14f) else Surface1)
                         .border(1.dp, if (isSelected) Accent else Line, RoundedCornerShape(14.dp))
                         .clickable {
-                            vm.selectManualLink(context, request, item.index)
+                            if (request.forDownload) {
+                                triggerDownload(item)
+                            } else {
+                                vm.selectManualLink(context, request, item.index)
+                            }
                         }
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -793,7 +844,23 @@ fun ServerLinksScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (state.allExhausted) {
+            if (request.forDownload) {
+                val targetItem = state.items.getOrNull(state.selectedIndex) ?: state.items.firstOrNull()
+                GradientButton(
+                    onClick = { targetItem?.let(::triggerDownload) },
+                    enabled = targetItem != null,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                ) {
+                    Icon(Icons.Filled.Download, null, tint = OnAccent)
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "Descargar enlace",
+                        color = OnAccent,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                    )
+                }
+            } else if (state.allExhausted) {
                 OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                     Text("Volver a servidores", color = TextMain, fontWeight = FontWeight.Bold)
                 }

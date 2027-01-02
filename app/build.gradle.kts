@@ -17,8 +17,8 @@ android {
         applicationId = "com.linarez.nexusfilm"
         minSdk = 24
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.0.3"
 
         // URL de tu WordPress (con / al final)
         // Realtime Database del Watch Party (cámbiala si tu base está en otra región)

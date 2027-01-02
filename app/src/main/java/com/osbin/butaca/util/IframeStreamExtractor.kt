@@ -297,6 +297,9 @@ object IframeStreamExtractor {
 
     fun decodeIfNeeded(raw: String): String {
         val trimmed = raw.trim()
+        if (trimmed.startsWith("http://", true) || trimmed.startsWith("https://", true)) {
+            return trimmed
+        }
         val urlDecoded = runCatching { URLDecoder.decode(trimmed, "UTF-8") }.getOrDefault(trimmed)
         if (urlDecoded.startsWith("http://", true) || urlDecoded.startsWith("https://", true)) {
             return urlDecoded

@@ -263,6 +263,7 @@ object DownloadUtil {
                 .build()
         } else {
             DownloadRequest.Builder(requestId, Uri.parse(streamUrl))
+                .apply { if (!resolvedMime.isNullOrBlank()) setMimeType(resolvedMime) }
                 .setData(metaBytes)
                 .build()
         }
